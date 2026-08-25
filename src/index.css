@@ -22,6 +22,17 @@
 
 /* ===== Base Styles ===== */
 @layer base {
+  /* The interface is operated, not read. Only the hero copy is selectable. */
+  button,
+  .intro,
+  .dial,
+  .player-dock,
+  .status-clock {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
   *, *::before, *::after {
     margin: 0;
     padding: 0;
@@ -232,6 +243,15 @@
 }
 
 .intro-hold {
+  /* A long press on a touch screen selects the label and raises the callout
+     menu, which is precisely the gesture this button is built around.
+     touch-action:none also stops the browser claiming the press as a scroll. */
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: none;
+
   position: relative;
   display: grid;
   place-items: center;

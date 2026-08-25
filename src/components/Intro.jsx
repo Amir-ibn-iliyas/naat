@@ -165,8 +165,16 @@ export default function Intro({ stageRef, playerReady, stageReady, onEnter }) {
     });
   }, [applyReveal, onEnter]);
 
-  const startHold = useCallback(() => {
+  const startHold = useCallback((e) => {
     if (!armed || enteringRef.current || holding) return;
+
+    /* Capture the pointer: on a touch screen the finger drifts a few pixels
+       during a hold, and without this the button loses the pointer and the
+       hold silently cancels. */
+    if (e?.pointerId != null) {
+      try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* no-op */ }
+    }
+
     setHolding(true);
     unlockAudio();
     sound.tick();
@@ -223,8 +231,8 @@ export default function Intro({ stageRef, playerReady, stageReady, onEnter }) {
           aria-label={reduced ? 'Enter' : 'Hold to enter'}
           onPointerDown={reduced ? undefined : startHold}
           onPointerUp={reduced ? undefined : endHold}
-          onPointerLeave={reduced ? undefined : endHold}
           onPointerCancel={reduced ? undefined : endHold}
+          onContextMenu={(e) => e.preventDefault()}
           onClick={reduced ? activateReduced : undefined}
           onKeyDown={(e) => {
             if (reduced || e.repeat) return;
