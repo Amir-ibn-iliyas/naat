@@ -17,6 +17,7 @@ import { sound, setSoundEnabled, unlockAudio } from './lib/sound';
 import playlists, { queueFor, localTrack } from './playlists';
 import { RIPPLE } from './rippleConfig';
 import useSwipe from './hooks/useSwipe';
+import useWakeLock from './hooks/useWakeLock';
 
 /* Frozen. The playlist is handed to the player imperatively via
    cuePlaylist — putting it in playerVars would change `opts`, and
@@ -208,6 +209,10 @@ export default function App() {
     }
     setSoundEnabled(!muted);
   }, [muted]);
+
+  /* Stops the screen sleeping mid-track. Not background playback — see
+     the note in the hook; a YouTube embed cannot do that. */
+  useWakeLock(isPlaying);
 
   const toggleMute = useCallback(() => {
     unlockAudio();          // must happen inside the gesture
