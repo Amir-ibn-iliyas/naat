@@ -2,6 +2,7 @@ import { useRef, useEffect, useState, useCallback } from 'react';
 import gsap from 'gsap';
 import { prefersReducedMotion } from '../lib/motion';
 import { sound } from '../lib/sound';
+import Queue from './Queue';
 
 /* Hover-capable pointers get the slider on hover, the way desktop players
    do. Touch has no hover and no room for it inline — measured at 33px left
@@ -106,6 +107,9 @@ export default function Player({
   onToggleMute,
   volume,
   onVolume,
+  queue,
+  modeLabel,
+  onSelectTrack,
   onPlayPause,
   onNext,
   onPrev,
@@ -120,6 +124,7 @@ export default function Player({
      from `progress` — the 250ms progress interval was overwriting the drag
      position four times a second, so the thumb snapped back under the cursor. */
   const [dragValue, setDragValue] = useState(null);
+  const [queueOpen, setQueueOpen] = useState(false);
 
   useEffect(() => {
     const el = playerRef.current;
@@ -155,6 +160,11 @@ export default function Player({
     );
   }, [track?.id]);
 
+  const chooseTrack = useCallback((i) => {
+    setQueueOpen(false);
+    onSelectTrack?.(i);
+  }, [onSelectTrack]);
+
   const commitSeek = useCallback(() => {
     setDragValue((value) => {
       if (value !== null && onProgress) onProgress(value);
@@ -171,6 +181,15 @@ export default function Player({
 
   return (
     <div ref={playerRef} className="player-dock">
+      <Queue
+        open={queueOpen}
+        ids={queue?.ids || []}
+        index={queue?.index || 0}
+        modeLabel={modeLabel}
+        onSelect={chooseTrack}
+        onClose={() => setQueueOpen(false)}
+      />
+
       <div className={`player-shell glass-card glow-pulse ${isPlaying ? '' : 'paused'}`}>
 
         <div className="player-art">
@@ -187,7 +206,26 @@ export default function Player({
         </div>
 
         <div className="player-meta">
-          <p className="player-title">{title}</p>
+          <button
+            type="button"
+            className="player-open-queue"
+            onClick={() => { sound.tick(); setQueueOpen((v) => !v); }}
+            onMouseEnter={sound.hover}
+            aria-expanded={queueOpen}
+            aria-label={`${title} — show playlist`}
+          >
+            <span className="player-title">{title}</span>
+            {queue?.ids?.length > 0 && (
+              /* The counter is gone, so this carries the affordance —
+                 without it nothing suggests the title opens anything. */
+              <svg className="player-queue-caret" width="11" height="11"
+                   viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                   strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"
+                   aria-hidden="true">
+                <path d="M6 15l6-6 6 6" />
+              </svg>
+            )}
+          </button>
 
           <input
             type="range"

@@ -16,6 +16,7 @@ import { createPresence } from './lib/presence';
 import { sound, setSoundEnabled, unlockAudio } from './lib/sound';
 import playlists, { queueFor, localTrack } from './playlists';
 import { RIPPLE } from './rippleConfig';
+import { cleanTitle } from './lib/title';
 import useSwipe from './hooks/useSwipe';
 import useWakeLock from './hooks/useWakeLock';
 
@@ -87,6 +88,7 @@ export default function App() {
   const [muted, setMuted] = useState(false);
   const [playerReady, setPlayerReady] = useState(false);
   const [volume, setVolume] = useState(loadVolume);
+  const [queue, setQueue] = useState({ ids: [], index: 0 });
 
   const ytPlayerRef = useRef(null);
   const progressInterval = useRef(null);
@@ -268,9 +270,9 @@ export default function App() {
     const before = playlistSignature(player);
     clearInterval(cueVerifyRef.current);
 
-    const cue = (queue) => {
-      if (autoplay) player.loadPlaylist(queue);
-      else player.cuePlaylist(queue);
+    const cue = (opts) => {
+      if (autoplay) player.loadPlaylist(opts);
+      else player.cuePlaylist(opts);
     };
 
     /* Cue the bare playlist first. An index passed on this call is dropped
@@ -359,10 +361,16 @@ export default function App() {
        this comes back empty, so callers retry rather than assume. */
     if (!data.video_id) return false;
 
+    const list = player.getPlaylist?.();
+    setQueue({
+      ids: Array.isArray(list) ? list : [],
+      index: player.getPlaylistIndex?.() ?? 0,
+    });
+
     const known = localTrack(activeMode, data.video_id);
     setTrack({
       id: data.video_id,
-      title: known?.title || data.title || 'Unknown track',
+      title: known?.title || cleanTitle(data.title) || 'Unknown track',
       /* data.author is the uploading channel, not the reciter — with
          playlists spanning many channels it was noise, so it is dropped. */
       artist: known?.artist || '',
@@ -434,6 +442,10 @@ export default function App() {
 
     if (direction > 0) player.nextVideo();
     else player.previousVideo();
+  }, []);
+
+  const handleSelectTrack = useCallback((i) => {
+    ytPlayerRef.current?.playVideoAt(i);
   }, []);
 
   const handleNext = useCallback(() => step(1), [step]);
@@ -628,6 +640,9 @@ export default function App() {
           onToggleMute={toggleMute}
           volume={volume}
           onVolume={handleVolume}
+          queue={queue}
+          modeLabel={currentPlaylist.labelEn}
+          onSelectTrack={handleSelectTrack}
         />
       </div>
 
