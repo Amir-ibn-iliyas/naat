@@ -1,0 +1,1057 @@
+@import "tailwindcss";
+
+/* ===== Design Tokens ===== */
+@theme {
+  --color-gold-warm: #d4a843;
+  --color-gold-bright: #f5c542;
+  --color-gold-pale: #fde68a;
+  --color-dark-base: #0a0f0d;
+}
+
+:root {
+  --text-primary: #ffffff;
+  --text-secondary: rgba(255, 255, 255, 0.75);
+  --text-muted: rgba(255, 255, 255, 0.5);
+
+  /* One focus ring, used by every interactive control. The dark inner stop
+     keeps it legible against bright frames of the background video. */
+  --focus-ring:
+    0 0 0 2px rgba(10, 15, 13, 0.95),
+    0 0 0 4px var(--color-gold-bright);
+}
+
+/* ===== Base Styles ===== */
+@layer base {
+  *, *::before, *::after {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+
+  html, body, #root {
+    height: 100%;
+    width: 100%;
+    overflow: hidden;
+  }
+
+  body {
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    background: var(--color-dark-base);
+    color: var(--text-primary);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  ::selection {
+    background: rgba(212, 168, 67, 0.35);
+    color: #fff;
+  }
+
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.15); border-radius: 2px; }
+}
+
+/* =========================================================
+   COMPONENT STYLES
+
+   No !important anywhere. Tailwind v4 emits its utilities into
+   `@layer utilities`, and unlayered author styles outrank every
+   layered style regardless of specificity — so these already win.
+   The previous !important pass was suppressing the glow-pulse
+   animation and inverting the play button on hover.
+   ========================================================= */
+
+/* ===== Fonts ===== */
+.font-urdu {
+  font-family: 'Noto Nastaliq Urdu', serif;
+}
+
+/* ===== WebGL Stage =====
+   Supersedes .video-bg, .ripple-canvas and .particle — all three are now
+   passes inside one shader. */
+.stage {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  background: var(--color-dark-base);
+}
+
+.stage-holder {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.stage-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  z-index: 1;      /* opaque, and painted over the video sources below */
+}
+
+/* Texture sources for the GPU, stacked *under* the opaque canvas rather than
+   hidden with opacity:0 — browsers are entitled to skip decoding a video they
+   consider invisible, and a stalled decode means no texture to sample.
+   These only become visible if WebGL is unavailable. */
+.stage-video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.stage-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 0.30) 0%,
+    rgba(0, 0, 0, 0.04) 35%,
+    rgba(0, 0, 0, 0.04) 55%,
+    rgba(0, 0, 0, 0.50) 100%
+  );
+}
+
+/* ===== Presence ===== */
+.presence-lights {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+
+/* ===== Shell =====
+   Everything the intro hands over to. Hidden until entry so the opening
+   is not competing with the interface. */
+.shell {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.9s ease 0.15s, visibility 0s linear 1.05s;
+}
+
+.shell.is-entered {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.9s ease 0.15s, visibility 0s linear 0s;
+}
+
+/* ===== Intro =====
+   The opening is one element travelling into place, not a screen that gets
+   swapped out — so the veil sits behind the wordmark and only the HUD is
+   ever removed. */
+.intro {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+  text-align: center;
+}
+
+/* Darkens the stage without hiding it: the room is visible from the first
+   frame and simply out of focus until you open it. */
+.intro-veil {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 45%, rgba(0, 0, 0, 0.45) 0%, rgba(0, 0, 0, 0.82) 70%),
+    linear-gradient(to bottom, #050908 0%, rgba(5, 9, 8, 0.6) 40%, #05090880 100%);
+}
+
+.intro-title {
+  --sweep: 0%;
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  font-family: 'Noto Nastaliq Urdu', serif;
+  font-size: clamp(4.5rem, 15vw, 11rem);
+  font-weight: 700;
+  line-height: 2;
+  padding-block: 0.10em 0.20em;
+  color: #fff;
+  opacity: 0;
+  will-change: transform, opacity;
+  text-shadow: 0 4px 40px rgba(0, 0, 0, 0.8);
+
+  /* Sweeps right-to-left, the direction the script is written. The word is
+     left intact — splitting Arabic into per-glyph spans breaks the joining
+     that Nastaliq depends on. */
+  -webkit-mask-image: linear-gradient(
+    to left, #000 0%, #000 var(--sweep), transparent calc(var(--sweep) + 16%)
+  );
+  mask-image: linear-gradient(
+    to left, #000 0%, #000 var(--sweep), transparent calc(var(--sweep) + 16%)
+  );
+}
+
+/* ── HUD ── */
+.intro-hud {
+  position: absolute;
+  left: 50%;
+  bottom: clamp(3rem, 12vh, 7rem);
+  transform: translateX(-50%);
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.1rem;
+}
+
+.intro-meter {
+  --fill: 0;
+  position: relative;
+  width: clamp(140px, 22vw, 220px);
+  height: 1px;
+  background: rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+}
+
+/* Tracks the hold, not a timer — the bar and the room open together. */
+.intro-meter-fill {
+  position: absolute;
+  inset: 0;
+  transform: scaleX(var(--fill));
+  transform-origin: left center;
+  background: #fff;
+}
+
+.intro-hold {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  cursor: pointer;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #fff;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.75rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  transition: border-color 0.4s ease, transform 0.4s cubic-bezier(0.34, 1.4, 0.5, 1),
+              background 0.4s ease;
+}
+
+.intro-hold:disabled { cursor: progress; opacity: 0.55; }
+
+.intro-hold.is-armed {
+  border-color: rgba(255, 255, 255, 0.55);
+}
+
+.intro-hold.is-armed:hover { background: rgba(255, 255, 255, 0.06); }
+
+/* Compresses under the finger — the one place the interface pushes back. */
+.intro-hold.is-holding {
+  transform: scale(0.94);
+  border-color: #fff;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.intro-hold:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.intro-hold-label { font-variant-numeric: tabular-nums; }
+
+.intro-hint {
+  margin: 0;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.45);
+}
+
+@media (max-width: 640px) {
+  .intro-title { font-size: clamp(4rem, 26vw, 7rem); }
+  .intro-hud { bottom: clamp(2.5rem, 10vh, 5rem); gap: 0.9rem; }
+  .intro-hold { width: 80px; height: 80px; font-size: 0.6875rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intro-hold { transition: none; }
+  .intro-hold.is-holding { transform: none; }
+}
+
+/* ===== Custom cursor ===== */
+body.has-custom-cursor,
+body.has-custom-cursor * { cursor: none !important; }
+
+.cursor-dot,
+.cursor-halo {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 90;
+  pointer-events: none;
+  border-radius: 50%;
+  will-change: transform;
+  transition: opacity 0.2s ease;
+}
+
+.cursor-dot {
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  background: rgba(255, 246, 224, 0.95);
+  box-shadow: 0 0 10px rgba(245, 197, 66, 0.9);
+}
+
+.cursor-halo {
+  width: 34px;
+  height: 34px;
+  margin: -17px 0 0 -17px;
+  border: 1px solid rgba(245, 197, 66, 0.4);
+  background: radial-gradient(circle, rgba(245, 197, 66, 0.12) 0%, transparent 70%);
+  transition: width 0.25s ease, height 0.25s ease, margin 0.25s ease,
+              border-color 0.25s ease, opacity 0.2s ease;
+}
+
+.cursor-halo.is-active {
+  width: 56px;
+  height: 56px;
+  margin: -28px 0 0 -28px;
+  border-color: rgba(245, 197, 66, 0.75);
+}
+
+/* ===== Sound toggle ===== */
+.sound-toggle {
+  position: fixed;
+  right: 1.25rem;
+  bottom: 1.5rem;
+  z-index: 30;
+  height: 2.5rem;
+  width: 2.5rem;
+  background: rgba(255, 255, 255, 0.08);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.sound-toggle[aria-pressed="true"] { color: rgba(255, 255, 255, 0.55); }
+
+/* ===== Glass Card ===== */
+.glass-card {
+  background: rgba(255, 255, 255, 0.1);
+  -webkit-backdrop-filter: blur(40px) saturate(1.5);
+  backdrop-filter: blur(40px) saturate(1.5);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  /* Deliberately NOT !important — glow-pulse animates this property, and
+     animations lose to important author declarations. */
+  box-shadow:
+    0 8px 40px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+/* ===== Status row (clock + presence) ===== */
+.status-clock {
+  position: fixed;
+  left: 1.25rem;
+  top: 1.5rem;
+  z-index: 30;
+  font-size: 0.875rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
+}
+
+/* ===== Spinning Vinyl ===== */
+@keyframes spin-vinyl {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+
+.vinyl-spin { animation: spin-vinyl 8s linear infinite; }
+.vinyl-spin.paused { animation-play-state: paused; }
+
+/* ===== Player ===== */
+.player-dock {
+  position: fixed;
+  bottom: 2rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 30;
+  width: calc(100% - 3rem);
+  max-width: 36rem;
+  opacity: 0;   /* GSAP fades this in */
+}
+
+/* Dimmed while the playlist menu is open. Targets .player-shell, not
+   .player-dock: GSAP writes inline opacity on the dock and would win. */
+body.dial-open .player-shell {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(6px);
+}
+
+.player-shell {
+  transition: opacity 0.28s ease, transform 0.28s ease;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  border-radius: 9999px;
+  padding: 0.5rem 1.25rem 0.5rem 0.5rem;
+}
+
+.player-art {
+  position: relative;
+  height: 5rem;
+  width: 5rem;
+  flex-shrink: 0;
+}
+
+.player-art-disc {
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+  border-radius: 50%;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  outline: 1px solid rgba(255, 255, 255, 0.2);
+  outline-offset: -1px;
+}
+
+.player-art-disc img {
+  height: 100%;
+  width: 100%;
+  object-fit: cover;
+}
+
+.player-art-hole {
+  pointer-events: none;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  height: 0.75rem;
+  width: 0.75rem;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.7);
+  outline: 2px solid rgba(255, 255, 255, 0.4);
+}
+
+.player-meta { min-width: 0; flex: 1; }
+
+.player-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.player-artist {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+.player-times {
+  margin-top: 0.25rem;
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.6875rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
+.player-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+/* ===== Seek Bar ===== */
+.seek-bar {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 3px;
+  margin-top: 0.5rem;
+  border-radius: 3px;
+  outline: none;
+  cursor: pointer;
+  transition: height 0.15s ease;
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.seek-bar:hover { height: 5px; }
+
+.seek-bar::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  cursor: pointer;
+  box-shadow: 0 0 6px rgba(0, 0, 0, 0.3);
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.seek-bar:hover::-webkit-slider-thumb,
+.seek-bar:focus-visible::-webkit-slider-thumb { opacity: 1; }
+
+.seek-bar::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  cursor: pointer;
+  border: none;
+  box-shadow: 0 0 6px rgba(0, 0, 0, 0.3);
+}
+
+/* ===== Glow Pulse ===== */
+@keyframes glow-pulse {
+  0%, 100% {
+    box-shadow:
+      0 8px 40px rgba(0, 0, 0, 0.45),
+      inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  }
+  50% {
+    box-shadow:
+      0 8px 40px rgba(0, 0, 0, 0.45),
+      0 0 30px rgba(255, 255, 255, 0.08),
+      inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  }
+}
+
+.glow-pulse { animation: glow-pulse 4s ease-in-out infinite; }
+.glow-pulse.paused { animation-play-state: paused; }
+
+/* ===== Presence Indicator ===== */
+@keyframes ping {
+  75%, 100% { transform: scale(2); opacity: 0; }
+}
+
+.ping-dot { animation: ping 1.5s cubic-bezier(0, 0, 0.2, 1) infinite; }
+
+/* ===== Control Buttons ===== */
+.control-btn {
+  display: grid;
+  place-items: center;
+  height: 2.25rem;
+  width: 2.25rem;
+  border-radius: 9999px;
+  transition: background 0.2s ease, color 0.2s ease, transform 0.2s ease;
+  color: rgba(255, 255, 255, 0.75);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+
+.control-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+
+.control-btn:active { transform: scale(0.92); }
+
+/* ===== Play Button =====
+   Scoped to :not(.play-btn) above would work too, but declaring the
+   play button's own hover state is clearer and keeps specificity flat.
+   Previously .control-btn:hover (0,2,0) beat .play-btn (0,1,0), turning
+   the button translucent with a white icon — effectively invisible. */
+.play-btn {
+  height: 3rem;
+  width: 3rem;
+  background: #fff;
+  color: #000;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+}
+
+.play-btn:hover {
+  background: #fff;
+  color: #000;
+  transform: scale(1.06);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+}
+
+.play-btn:active { transform: scale(0.95); }
+
+/* ===== Focus =====
+   There were previously no focus indicators anywhere in this file, and
+   `outline: none` on the seek bar with nothing to replace it. WCAG 2.4.7. */
+.control-btn:focus-visible,
+.seek-bar:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.play-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+/* ===== Hero / Logo ===== */
+@keyframes shimmer {
+  0%   { background-position: -200% center; }
+  100% { background-position:  200% center; }
+}
+
+.hero {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0 1.5rem;
+  /* main is justify-center; this bottom offset re-centres the block within
+     the area above the fixed player instead of the whole viewport. */
+  margin-bottom: clamp(4rem, 12vh, 10rem);
+  opacity: 0;              /* GSAP fades this in once the font is ready */
+}
+
+/* Dark radial scrim behind the hero block. The background art is gold-and-green
+   and competes directly with the wordmark; this buys back the contrast. */
+.hero-scrim {
+  position: absolute;
+  left: 50%;
+  top: 48%;
+  transform: translate(-50%, -50%);
+  width: min(150vw, 1200px);
+  height: 150%;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(0, 0, 0, 0.62) 0%,
+    rgba(0, 0, 0, 0.44) 32%,
+    rgba(0, 0, 0, 0.18) 58%,
+    transparent 76%
+  );
+}
+
+/* Shadow lives on a wrapper: applying `filter` directly to an element that
+   also uses background-clip:text breaks the clip in some WebKit builds. */
+.hero-title-shadow {
+  filter:
+    drop-shadow(0 2px 5px rgba(0, 0, 0, 0.9))
+    drop-shadow(0 8px 30px rgba(0, 0, 0, 0.55));
+}
+
+.hero-title {
+  font-family: 'Noto Nastaliq Urdu', serif;
+  font-size: clamp(3.25rem, 10vw, 7rem);
+  font-weight: 700;
+  text-align: center;
+  /* Nastaliq cascades diagonally with very deep ascenders/descenders.
+     ~2em of line box is the minimum before the ink overflows and collides
+     with the wordmark below. */
+  line-height: 2;
+  padding-block: 0.10em 0.20em;
+  /* dir="rtl" on the element is sufficient — these characters are already
+     strong-RTL. `unicode-bidi: bidi-override` disables the bidi algorithm
+     and can break mark placement. */
+  color: #f3e3b3;
+}
+
+/* Pale gold: high enough in luminance to clear the dome highlights. Guarded so
+   unsupported browsers keep the solid colour instead of transparent text. */
+@supports ((-webkit-background-clip: text) or (background-clip: text)) {
+  .hero-title {
+    background-image: linear-gradient(
+      90deg,
+      #ecd9a4 0%,
+      #fffaf0 25%,
+      #ecd9a4 50%,
+      #fffaf0 75%,
+      #ecd9a4 100%
+    );
+    background-size: 200% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    color: transparent;
+    animation: shimmer 6s linear infinite;
+  }
+}
+
+.hero-wordmark {
+  margin-top: 2px;
+  font-size: 1.15rem;
+  font-weight: 300;
+  letter-spacing: 0.25em;
+  /* cancels the trailing letter-space so the word optically centres */
+  text-indent: 0.25em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.75);
+}
+
+.hero-desc {
+  margin-top: 10px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.7);
+}
+
+/* ===== YouTube Player (offscreen) =====
+   Kept at full opacity and a real size, parked outside the viewport.
+   Browsers increasingly refuse playback in effectively-invisible iframes,
+   which a 1x1 opacity:0 element qualifies as. */
+.yt-player-container {
+  position: fixed;
+  left: -9999px;
+  top: 0;
+  width: 200px;
+  height: 200px;
+  pointer-events: none;
+}
+
+/* =========================================================
+   RESPONSIVE
+   The three fixed top-row elements collided below ~640px, and the
+   player left roughly 60px for title and scrubber on a 360px screen.
+   ========================================================= */
+
+@media (max-width: 640px) {
+
+  /* ── top row ── */
+  .status-clock {
+    left: 1rem;
+    top: 1rem;
+    font-size: 0.8125rem;
+  }
+
+  .sound-toggle {
+    right: 1rem;
+    bottom: auto;
+    top: 0.75rem;
+    height: 2.25rem;
+    width: 2.25rem;
+  }
+
+  /* ── hero ──
+     Bigger wordmark, and centred in the band left between the status row
+     and the stacked dial + player rather than in the whole viewport. */
+  .hero {
+    padding: 0 1.25rem;
+    margin-bottom: clamp(6.5rem, 19vh, 11rem);
+  }
+
+  .hero-title { font-size: clamp(4rem, 21vw, 6rem); }
+  .hero-wordmark { font-size: 1.05rem; letter-spacing: 0.3em; }
+  .hero-desc { font-size: 0.8125rem; margin-top: 12px; }
+
+  /* ── player ──
+     Full width along the very bottom. The dial used to sit on top of it;
+     it now stacks above instead of fighting for the same corner. */
+  .player-dock {
+    bottom: 7.75rem;
+    width: calc(100% - 1.5rem);
+  }
+
+  .player-shell {
+    gap: 0.7rem;
+    padding: 0.4rem 0.75rem 0.4rem 0.4rem;
+  }
+
+  .player-art { height: 3.25rem; width: 3.25rem; }
+  .player-art-hole { height: 0.5rem; width: 0.5rem; }
+
+  .player-title { font-size: 0.8125rem; }
+  .player-artist { font-size: 0.6875rem; }
+  .player-times { font-size: 0.625rem; }
+
+  .control-btn { height: 2rem; width: 2rem; }
+  .play-btn { height: 2.5rem; width: 2.5rem; }
+
+}
+
+/* Very narrow: buy space for the title by shrinking the artwork rather than
+   dropping controls. Hiding prev/next would remove them from the keyboard
+   order too, leaving no way to change track at all. */
+@media (max-width: 380px) {
+  .player-shell { gap: 0.5rem; }
+  .player-art { height: 3rem; width: 3rem; }
+  .player-art-hole { height: 0.4rem; width: 0.4rem; }
+  .player-controls { gap: 0; }
+}
+
+/* =========================================================
+   REDUCED MOTION
+   CSS animations are switched off here; the GSAP-driven ones are
+   handled in src/lib/motion.js, since inline styles win over this.
+   ========================================================= */
+
+@media (prefers-reduced-motion: reduce) {
+  .vinyl-spin,
+  .glow-pulse,
+  .ping-dot,
+  .hero-title {
+    animation: none;
+  }
+
+  .dial-card,
+  .control-btn,
+  .seek-bar {
+    transition: none;
+  }
+
+  .play-btn:hover,
+  .control-btn:active,
+  .play-btn:active {
+    transform: none;
+  }
+
+  /* The custom cursor is suppressed in JS; make sure the native one returns
+     even if the class was already applied. */
+  body.has-custom-cursor,
+  body.has-custom-cursor * { cursor: auto !important; }
+
+  .cursor-dot,
+  .cursor-halo { display: none; }
+
+  .shell { transition: opacity 0.2s linear; }
+
+  .presence-lights { opacity: 0.5; }
+}
+
+
+/* =========================================================
+   PLAYLIST DIAL
+   ========================================================= */
+
+.dial {
+  position: fixed;
+  right: 2rem;
+  bottom: 2.25rem;
+  z-index: 40;
+  width: 104px;
+  height: 104px;
+}
+
+.dial-button {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border: none;
+  padding: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  background: transparent;
+}
+
+.dial-button:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+@keyframes dial-spin { to { transform: rotate(360deg); } }
+
+.dial-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  animation: dial-spin 26s linear infinite;
+  fill: #fff;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-size: 11px;
+  font-weight: 500;
+  text-transform: uppercase;
+  opacity: 0.75;
+  /* No CSS letter-spacing: textLength owns the distribution, and setting
+     both makes them fight. */
+  transition: opacity 0.3s ease;
+}
+
+.dial:hover .dial-ring,
+.dial.is-open .dial-ring { opacity: 1; }
+
+.dial-core {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  -webkit-backdrop-filter: blur(24px) saturate(1.4);
+  backdrop-filter: blur(24px) saturate(1.4);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow:
+    0 6px 24px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  color: #fff;
+  /* Scale only. Rotating the glyph turned a music note into an unreadable
+     blob; the icon swaps to a close mark instead. */
+  transition: transform 0.35s cubic-bezier(0.34, 1.4, 0.5, 1),
+              background 0.3s ease, color 0.3s ease, border-color 0.3s ease;
+}
+
+.dial-button:hover .dial-core {
+  background: rgba(255, 255, 255, 0.17);
+  transform: scale(1.05);
+}
+
+.dial.is-open .dial-core {
+  background: #fff;
+  border-color: #fff;
+  color: #12100d;
+}
+
+.dial-now {
+  position: absolute;
+  left: 50%;
+  bottom: -1.35rem;
+  transform: translateX(-50%);
+  font-size: 0.625rem;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  white-space: nowrap;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+
+.dial.is-open .dial-now { opacity: 0; }
+
+/* ── cards ── */
+.dial-cards {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.dial-card {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  /* centred on the dial; GSAP drives the arc offset from here */
+  margin: -30px 0 0 -73px;
+  width: 146px;
+  height: 60px;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.4rem;
+  border-radius: 14px;
+  cursor: pointer;
+  text-align: left;
+  opacity: 0;
+  background: rgba(20, 26, 24, 0.55);
+  -webkit-backdrop-filter: blur(26px) saturate(1.3);
+  backdrop-filter: blur(26px) saturate(1.3);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  color: var(--text-primary);
+  transition: border-color 0.25s ease, background 0.25s ease;
+}
+
+.dial.is-open .dial-card { pointer-events: auto; }
+
+.dial-card:hover {
+  background: rgba(32, 40, 37, 0.7);
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.dial-card:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.dial-card[aria-selected="true"] {
+  border-color: rgba(255, 255, 255, 0.6);
+  background: rgba(38, 46, 43, 0.72);
+}
+
+/* Real frames are drawn from the clips at runtime and set inline; these
+   colours are the ground they sit on while that happens. */
+.dial-card-art {
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
+  background-size: cover;
+  background-position: center;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+}
+
+.dial-card--naat   .dial-card-art { background-color: #14463c; }
+.dial-card--hamd   .dial-card-art { background-color: #4a3a1d; }
+.dial-card--ghazal .dial-card-art { background-color: #4a1f24; }
+
+.dial-card-body {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  gap: 1px;
+}
+
+/* Nastaliq needs vertical room; without it the tail collided with the
+   Latin name below. Negative margins pull the extra leading back in so the
+   pair still reads as one block. */
+.dial-card-ur {
+  font-size: 0.95rem;
+  line-height: 1.75;
+  margin-block: -0.35em -0.3em;
+  color: #fff;
+}
+
+.dial-card-en {
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.68);
+}
+
+@media (max-width: 640px) {
+  /* The dial takes the floor; the player sits above it. */
+  .dial {
+    right: 1rem;
+    bottom: 2.25rem;
+    width: 76px;
+    height: 76px;
+  }
+
+  .dial-core { width: 42px; height: 42px; }
+  .dial-ring { font-size: 8.5px; }
+
+  .dial-now { bottom: -1.15rem; font-size: 0.5625rem; }
+
+  .dial-card {
+    width: 128px;
+    height: 54px;
+    margin: -27px 0 0 -64px;
+  }
+
+  .dial-card-art { width: 40px; height: 40px; }
+  .dial-card-ur { font-size: 0.875rem; }
+  .dial-card-en { font-size: 0.625rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dial-ring { animation: none; }
+  .dial-core { transition: none; }
+}
