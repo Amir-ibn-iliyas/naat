@@ -3,6 +3,95 @@ import gsap from 'gsap';
 import { prefersReducedMotion } from '../lib/motion';
 import { sound } from '../lib/sound';
 
+/* Hover-capable pointers get the slider on hover, the way desktop players
+   do. Touch has no hover and no room for it inline — measured at 33px left
+   for the title on a 371px screen — so there the speaker opens a popover. */
+function hasHover() {
+  return typeof window !== 'undefined'
+    && window.matchMedia?.('(hover: hover)').matches;
+}
+
+function VolumeIcon({ level, muted }) {
+  return (
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M4 9v6h4l5 4V5L8 9H4z" />
+      {muted || level === 0 ? (
+        <path d="M16.5 9.5l5 5m0-5l-5 5" fill="none"
+              stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+      ) : (
+        <>
+          <path d="M16.5 8.5a5 5 0 0 1 0 7" fill="none"
+                stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+          {level > 50 && (
+            <path d="M19 6a8.5 8.5 0 0 1 0 12" fill="none"
+                  stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+          )}
+        </>
+      )}
+    </svg>
+  );
+}
+
+function Volume({ volume, muted, onVolume, onToggleMute }) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef(null);
+  const hover = hasHover();
+  const level = muted ? 0 : volume;
+
+  useEffect(() => {
+    if (!open) return;
+    const away = (e) => {
+      if (!rootRef.current?.contains(e.target)) setOpen(false);
+    };
+    document.addEventListener('pointerdown', away);
+    return () => document.removeEventListener('pointerdown', away);
+  }, [open]);
+
+  return (
+    <div ref={rootRef} className={`player-volume ${open ? 'is-open' : ''}`}>
+      <button
+        type="button"
+        className="control-btn player-mute"
+        onClick={() => (hover ? onToggleMute() : setOpen((v) => !v))}
+        onMouseEnter={sound.hover}
+        aria-pressed={hover ? muted : undefined}
+        aria-expanded={hover ? undefined : open}
+        aria-label={hover ? (muted ? 'Unmute' : 'Mute') : 'Volume'}
+      >
+        <VolumeIcon level={level} muted={muted} />
+      </button>
+
+      <div className="player-volume-panel">
+        {!hover && (
+          <button
+            type="button"
+            className="control-btn player-volume-mute"
+            onClick={onToggleMute}
+            aria-pressed={muted}
+            aria-label={muted ? 'Unmute' : 'Mute'}
+          >
+            <VolumeIcon level={level} muted={muted} />
+          </button>
+        )}
+        <input
+          type="range"
+          min="0"
+          max="100"
+          step="1"
+          value={level}
+          onChange={(e) => onVolume(parseInt(e.target.value, 10))}
+          className="volume-bar"
+          aria-label="Volume"
+          aria-valuetext={`${level}%`}
+          style={{
+            background: `linear-gradient(to right, rgba(255,255,255,0.85) ${level}%, rgba(255,255,255,0.2) ${level}%)`,
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
 function formatTime(seconds) {
   if (!seconds || isNaN(seconds)) return '0:00';
   const m = Math.floor(seconds / 60);
@@ -13,6 +102,10 @@ function formatTime(seconds) {
 export default function Player({
   track,
   isPlaying,
+  muted,
+  onToggleMute,
+  volume,
+  onVolume,
   onPlayPause,
   onNext,
   onPrev,
@@ -72,7 +165,6 @@ export default function Player({
   /* The controls stay put even before YouTube reports what is queued.
      Hiding the whole bar on missing metadata made the player look broken. */
   const title = track?.title || 'Loading…';
-  const artist = track?.artist || '';
 
   const seekValue = dragValue ?? (progress || 0);
   const shownTime = dragValue !== null ? (dragValue / 100) * duration : currentTime;
@@ -96,7 +188,6 @@ export default function Player({
 
         <div className="player-meta">
           <p className="player-title">{title}</p>
-          <p className="player-artist">{artist}</p>
 
           <input
             type="range"
@@ -152,6 +243,13 @@ export default function Player({
               <path d="M16 6h2v12h-2zm-2 6L5.5 6v12z" />
             </svg>
           </button>
+
+          <Volume
+            volume={volume}
+            muted={muted}
+            onVolume={onVolume}
+            onToggleMute={onToggleMute}
+          />
         </div>
 
       </div>

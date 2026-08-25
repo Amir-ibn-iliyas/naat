@@ -5,7 +5,6 @@ import Stage from './components/Stage';
 import Intro from './components/Intro';
 import Cursor from './components/Cursor';
 import PresenceLights from './components/PresenceLights';
-import SoundToggle from './components/SoundToggle';
 import PlaylistDial from './components/PlaylistDial';
 import Player from './components/Player';
 import Logo from './components/Logo';
@@ -48,6 +47,16 @@ function playlistSignature(player) {
 }
 
 const RESUME_KEY = 'mehfil:resume';
+const VOLUME_KEY = 'mehfil:volume';
+
+function loadVolume() {
+  try {
+    const v = Number(localStorage.getItem(VOLUME_KEY));
+    return Number.isFinite(v) && v >= 0 && v <= 100 ? v : 80;
+  } catch {
+    return 80;
+  }
+}
 
 function loadResume() {
   try {
@@ -76,6 +85,7 @@ export default function App() {
   const [stageReady, setStageReady] = useState(false);
   const [muted, setMuted] = useState(false);
   const [playerReady, setPlayerReady] = useState(false);
+  const [volume, setVolume] = useState(loadVolume);
 
   const ytPlayerRef = useRef(null);
   const progressInterval = useRef(null);
@@ -87,6 +97,7 @@ export default function App() {
   const wipeOriginRef = useRef({ x: 0.86, y: 0.86 });
   const dialRef = useRef(null);
   const mutedRef = useRef(false);
+  const volumeRef = useRef(80);
   const modeRef = useRef(activeMode);
   const readTrackRef = useRef(null);
   const ensureTrackRef = useRef(null);
@@ -95,6 +106,7 @@ export default function App() {
   const cueVerifyRef = useRef(null);
   isPlayingRef.current = isPlaying;
   mutedRef.current = muted;
+  volumeRef.current = volume;
   modeRef.current = activeMode;
 
   const currentPlaylist = playlists[activeMode];
@@ -200,6 +212,19 @@ export default function App() {
   const toggleMute = useCallback(() => {
     unlockAudio();          // must happen inside the gesture
     setMuted((m) => !m);
+  }, []);
+
+  useEffect(() => {
+    ytPlayerRef.current?.setVolume?.(volume);
+    try { localStorage.setItem(VOLUME_KEY, String(volume)); } catch { /* private mode */ }
+  }, [volume]);
+
+  /* Dragging away from silence is an unmute in every music app, so it is
+     one here too rather than leaving the icon contradicting the slider. */
+  const handleVolume = useCallback((value) => {
+    setVolume(value);
+    if (value > 0) setMuted(false);
+    else setMuted(true);
   }, []);
 
   // ── Presence (Phase 04) ───────────────────────────────────────────────
@@ -333,7 +358,9 @@ export default function App() {
     setTrack({
       id: data.video_id,
       title: known?.title || data.title || 'Unknown track',
-      artist: known?.artist || data.author || '',
+      /* data.author is the uploading channel, not the reciter — with
+         playlists spanning many channels it was noise, so it is dropped. */
+      artist: known?.artist || '',
     });
     return true;
   }, [activeMode]);
@@ -418,7 +445,7 @@ export default function App() {
 
   const onPlayerReady = useCallback((event) => {
     ytPlayerRef.current = event.target;
-    event.target.setVolume(80);
+    event.target.setVolume(volumeRef.current);
     if (mutedRef.current) event.target.mute();
     setPlayerReady(true);
 
@@ -573,7 +600,6 @@ export default function App() {
 
       <div className={`shell ${entered ? 'is-entered' : ''}`}>
         <Clock />
-        <SoundToggle muted={muted} onToggle={toggleMute} />
 
         <PlaylistDial
           activeMode={activeMode}
@@ -593,6 +619,10 @@ export default function App() {
           duration={duration}
           currentTime={currentTime}
           onProgress={handleSeek}
+          muted={muted}
+          onToggleMute={toggleMute}
+          volume={volume}
+          onVolume={handleVolume}
         />
       </div>
 
